@@ -14,7 +14,7 @@
 </style>
 </head>
 <body>
-<nav><a href="#bai1">Bài 1</a><a href="#bai2">Bài 2</a><a href="#bai3">Bài 3</a><a href="#bai4">Bài 4</a></nav>
+<nav><a href="#bai1">Bài 1</a><a href="#bai2">Bài 2</a><a href="#bai3">Bài 3</a><a href="#bai4">Bài 4</a></nav><a href="#bai5">Bài 5</a>
 
 <h1 id="bai1">Bài 1: Lập trình trên máy ảo đám mây đầu tiên</h1>
 
@@ -197,5 +197,48 @@ e572ce46403e   notes1    0.00%     17.06MiB / 7.756GiB   0.21%     7</pre>
 <p>Alpine chỉ chứa một tập gói tối thiểu (thư viện C musl và BusyBox), còn <code>node:22</code> dựa trên Debian và chứa nhiều gói hơn hẳn (công cụ biên dịch, thư viện hệ thống). Ít gói thì ít thành phần để Trivy báo lỗ hổng, và bề mặt tấn công thật cũng nhỏ hơn. Nhưng ít lỗ hổng được báo cáo không đồng nghĩa với an toàn hơn: Trivy chỉ báo các lỗ hổng đã biết trong cơ sở dữ liệu của nó, không thấy lỗi logic trong mã của nhóm (như thiếu kiểm soát truy cập hay injection), cấu hình sai, hay lỗ hổng chưa được công bố. Mức độ nghiêm trọng cũng không bằng khả năng bị khai thác: một lỗi HIGH trong gói không bao giờ được chạy có rủi ro thấp hơn nhiều so với một lỗi trong mã đang phục vụ yêu cầu. Số liệu của nhóm: <code>node:22-alpine</code> nặng 289 MB với 10 HIGH và 0 CRITICAL, còn <code>node:22</code> nặng 1,67 GB với 479 HIGH và 20 CRITICAL. Cả hai image đều có một nhóm 10 lỗ hổng HIGH giống nhau về số lượng, nhiều khả năng nằm ở thư viện Node.js của ứng dụng chứ không phải ở image nền, nên việc chọn Alpine không thay thế được việc cập nhật phụ thuộc.</p>
 <h3>3. Mô hình trách nhiệm chia sẻ</h3>
 <p>Thuộc MongoDB Atlas và Supabase: an ninh vật lý và hạ tầng, ảo hóa, vá và vận hành phần mềm cơ sở dữ liệu và kho tệp, TLS ở điểm cuối dịch vụ, sao lưu và nhân bản, sẵn sàng của nền tảng. Thuộc nhóm phát triển: mã ứng dụng (xác thực, phân quyền theo chủ sở hữu, chống injection), quản lý <code>JWT_SECRET</code>, khóa Supabase và chuỗi kết nối, cấu hình tài khoản (quyền tối thiểu cho người dùng cơ sở dữ liệu, quyết định mở 0.0.0.0/0, bucket Public hay riêng tư), vá thư viện npm và image nền, và chọn cách quét và theo dõi lỗ hổng.</p>
+
+<hr>
+<h1 id="bai5">Bài 5: CI/CD, serverless và trách nhiệm chia sẻ</h1>
+
+<h2>Phần A – Kiểm thử và CI</h2>
+<p>Bốn kiểm thử (supertest, <code>node:test</code>) chạy bằng <code>npm test</code> và được GitHub Actions chạy lại sau mỗi lần push: <code>GET /</code> trả 200, <code>GET /notes</code> không token trả 401, đăng nhập bằng chuỗi injection <code>{"$gt":""}</code> trả 401, và tiêu đề bảo mật của helmet. Pipeline gồm <code>npm ci</code>, <code>npm test</code> và <code>npm audit --omit=dev --audit-level=critical</code>. Lần chạy đầu xanh; sau khi cố ý sửa sai một assert, pipeline đỏ; sau khi sửa lại, pipeline xanh trở lại. Xem tại <a href="https://github.com/phongpiner/notes-api-2324802010315/actions">tab Actions</a>.</p>
+
+<h2>Phần B – Vercel (serverless)</h2>
+<p>URL: <a href="https://notes-api-2324802010315.vercel.app/">https://notes-api-2324802010315.vercel.app/</a>. Hàm <code>api/index.js</code> giữ kết nối MongoDB trong biến <code>ready</code> ở cấp module; <code>vercel.json</code> đặt hàm ở vùng <code>sin1</code> (Singapore). Trường <code>platform</code> của API trên Vercel trả về <code>amzn2</code> (nền AWS), 2 CPU, 2,2 GB RAM; nhóm không chọn và không thấy máy vật lý bên dưới.</p>
+<p>Độ trễ đo bằng <code>curl -w "%{time_total}"</code> từ Codespace, ngay sau khi deploy lại (<code>uptimeSec</code> = 88, host đổi sang instance mới): <b>0,022 / 0,019 / 0,032 / 0,041 / 0,025 giây</b>. Yêu cầu đầu không chậm hơn rõ rệt so với 4 yêu cầu sau (trung bình 0,029 giây), tức không đo được cold start đáng kể trong lần thử này. Hai lần đo trước đó khi hàm đã nóng cho 0,018 đến 0,027 giây. Một thử nghiệm cách 5 phút không gọi cũng cho yêu cầu đầu khoảng 0,023 giây.</p>
+<p>Một lỗi gặp phải: ở gốc repo còn tệp <code>index.html</code> cũ của Bài 1, nên Vercel phục vụ tệp tĩnh này ở <code>/</code> thay vì gọi hàm. Sau khi xóa tệp, <code>/</code> trả JSON của API.</p>
+
+<h2>Phần C – IaaS trên Azure</h2>
+<p>Không thực hiện: tài khoản trường chưa xác minh được Azure for Students (trang xác minh báo "Unable to confirm your University ID"). Vì vậy cột Azure VM ở Phần D dựa trên những gì nhà cung cấp và người dùng đảm nhận theo mô hình IaaS, không dựa trên số đo.</p>
+
+<h2>Phần D – So sánh và ma trận trách nhiệm</h2>
+<table>
+<tr><th>Lớp</th><th>Azure VM (IaaS)</th><th>Vercel (PaaS/FaaS)</th><th>MongoDB Atlas (DBaaS)</th><th>GitHub (SaaS)</th></tr>
+<tr><td>Phần cứng, mạng vật lý</td><td>NCC</td><td>NCC</td><td>NCC</td><td>NCC</td></tr>
+<tr><td>Ảo hóa</td><td>NCC</td><td>NCC</td><td>NCC</td><td>NCC</td></tr>
+<tr><td>Hệ điều hành, vá lỗi</td><td>Nhóm</td><td>NCC</td><td>NCC</td><td>NCC</td></tr>
+<tr><td>Runtime (Node.js, MongoDB server)</td><td>Nhóm</td><td>NCC (nhóm chỉ chọn phiên bản Node chính)</td><td>NCC</td><td>NCC</td></tr>
+<tr><td>Mã ứng dụng</td><td>Nhóm</td><td>Nhóm</td><td>Nhóm (truy vấn, chỉ mục)</td><td>Nhóm (mã trong repo, workflow)</td></tr>
+<tr><td>Dữ liệu và phân quyền truy cập</td><td>Nhóm</td><td>Nhóm (biến môi trường, bảo vệ deployment)</td><td>Nhóm (người dùng cơ sở dữ liệu, Network Access)</td><td>Nhóm (quyền repo, Secrets)</td></tr>
+<tr><td>Co giãn khi tải tăng</td><td>Nhóm</td><td>NCC (tự động)</td><td>NCC (gói M0 giới hạn cố định; nâng gói do nhóm quyết định)</td><td>NCC</td></tr>
+</table>
+
+<table>
+<tr><th>Tiêu chí</th><th>Vercel</th><th>Azure VM</th></tr>
+<tr><td>Số bước thao tác đến khi chạy được</td><td>4 (import repo, chọn preset Other, nhập 4 biến môi trường, Deploy), kèm 2 tệp <code>api/index.js</code> và <code>vercel.json</code> trong repo</td><td>Không thực hiện</td></tr>
+<tr><td>Độ trễ lần gọi đầu / trung bình 4 lần sau (giây)</td><td>0,022 / 0,029</td><td>Không thực hiện</td></tr>
+<tr><td>Ai cập nhật Node.js khi có bản vá</td><td>Nhà cung cấp (nhóm chỉ chọn phiên bản chính)</td><td>Nhóm (phải dựng lại image và vá hệ điều hành bằng <code>apt</code>)</td></tr>
+<tr><td>Chi phí trong tháng</td><td>0 (gói Hobby)</td><td>Không thực hiện; VM tính tiền theo giờ khi còn bật, kể cả lúc không có yêu cầu nào</td></tr>
+</table>
+
+<h2>Câu hỏi phản biện</h2>
+<h3>1. Cửa hàng nhỏ ở Thủ Dầu Một</h3>
+<p>Đề xuất Vercel (serverless) kết hợp MongoDB Atlas gói miễn phí. Lý do theo số liệu của nhóm: chi phí trên Vercel là 0 ở gói Hobby, trong khi VM trên Azure tính tiền theo giờ kể cả khi vắng khách; độ trễ đo được rất thấp (yêu cầu đầu 0,022 giây, các yêu cầu sau 0,029 giây trung bình), nên khách buổi trưa và tối không thấy chậm đáng kể; công vận hành thấp vì nhà cung cấp lo hệ điều hành, vá lỗi và co giãn, còn nhóm chỉ lo mã và dữ liệu. Với VM, cửa hàng phải tự vá hệ điều hành và Node.js, tự theo dõi cổng mở và tự xử lý khi tải tăng. Hạn chế: gói miễn phí có giới hạn (Atlas M0 có 512 MB và 100 thao tác mỗi giây), và độ trễ khởi động lạnh vẫn có thể xuất hiện khi lâu không có khách, dù lần đo của nhóm chưa thấy.</p>
+<h3>2. Vì sao <code>ready</code> phải nằm ngoài hàm xử lý?</h3>
+<p>Mỗi instance của hàm giữ các biến cấp module giữa các lần gọi, nên <code>ready</code> ở ngoài giúp kết nối MongoDB được tạo một lần rồi dùng lại cho mọi yêu cầu đi vào instance đó; chỉ yêu cầu đầu phải chờ kết nối. Nếu khai báo trong hàm xử lý, mỗi yêu cầu mở một kết nối mới và không đóng, nên số kết nối tăng theo số yêu cầu và số instance chạy song song (mỗi kết nối Mongoose còn có pool riêng). Khi chạm giới hạn 500 kết nối của gói miễn phí, Atlas từ chối kết nối mới và mọi yêu cầu sau đó lỗi, kể cả của người dùng khác. Mỗi yêu cầu cũng tốn thêm thời gian bắt tay TLS và xác thực. Giảm rủi ro hơn nữa bằng cách đặt <code>maxPoolSize</code> nhỏ trong cấu hình kết nối.</p>
+<h3>3. Ranh giới giữa các mô hình dịch vụ</h3>
+<p>Không luôn rõ ràng. GitHub là SaaS khi bạn dùng giao diện web, nhưng Actions là dịch vụ chạy mã của bạn trên máy chủ do GitHub quản lý (gần PaaS), còn Codespaces cấp cho bạn một máy ảo Linux với quyền root, gần IaaS nhưng GitHub vẫn lo hạ tầng và hệ điều hành nền. Một ví dụ khác nhóm đã thấy: API trên Vercel báo <code>platform</code> là <code>amzn2</code>, tức một dịch vụ PaaS/FaaS được xây trên hạ tầng IaaS của nhà cung cấp khác; Atlas cũng chạy trên hạ tầng đám mây công cộng. Vì vậy một sản phẩm có thể thuộc nhiều mô hình tùy lớp nhìn vào, và khi phân chia trách nhiệm cần xét từng lớp (như ma trận ở trên) thay vì gán một nhãn cho cả sản phẩm.</p>
+
 </body>
 </html>
