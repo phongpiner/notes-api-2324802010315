@@ -14,7 +14,7 @@
 </style>
 </head>
 <body>
-<nav><a href="#bai1">Bài 1</a><a href="#bai2">Bài 2</a><a href="#bai3">Bài 3</a><a href="#bai4">Bài 4</a></nav><a href="#bai5">Bài 5</a>
+<nav><a href="#bai1">Bài 1</a><a href="#bai2">Bài 2</a><a href="#bai3">Bài 3</a><a href="#bai4">Bài 4</a><a href="#bai5">Bài 5</a><a href="#bai6">Bài 6</a><a href="#bai5">Bài 5</a><a href="#bai6">Bài 6</a></nav>
 
 <h1 id="bai1">Bài 1: Lập trình trên máy ảo đám mây đầu tiên</h1>
 
@@ -239,6 +239,55 @@ e572ce46403e   notes1    0.00%     17.06MiB / 7.756GiB   0.21%     7</pre>
 <p>Mỗi instance của hàm giữ các biến cấp module giữa các lần gọi, nên <code>ready</code> ở ngoài giúp kết nối MongoDB được tạo một lần rồi dùng lại cho mọi yêu cầu đi vào instance đó; chỉ yêu cầu đầu phải chờ kết nối. Nếu khai báo trong hàm xử lý, mỗi yêu cầu mở một kết nối mới và không đóng, nên số kết nối tăng theo số yêu cầu và số instance chạy song song (mỗi kết nối Mongoose còn có pool riêng). Khi chạm giới hạn 500 kết nối của gói miễn phí, Atlas từ chối kết nối mới và mọi yêu cầu sau đó lỗi, kể cả của người dùng khác. Mỗi yêu cầu cũng tốn thêm thời gian bắt tay TLS và xác thực. Giảm rủi ro hơn nữa bằng cách đặt <code>maxPoolSize</code> nhỏ trong cấu hình kết nối.</p>
 <h3>3. Ranh giới giữa các mô hình dịch vụ</h3>
 <p>Không luôn rõ ràng. GitHub là SaaS khi bạn dùng giao diện web, nhưng Actions là dịch vụ chạy mã của bạn trên máy chủ do GitHub quản lý (gần PaaS), còn Codespaces cấp cho bạn một máy ảo Linux với quyền root, gần IaaS nhưng GitHub vẫn lo hạ tầng và hệ điều hành nền. Một ví dụ khác nhóm đã thấy: API trên Vercel báo <code>platform</code> là <code>amzn2</code>, tức một dịch vụ PaaS/FaaS được xây trên hạ tầng IaaS của nhà cung cấp khác; Atlas cũng chạy trên hạ tầng đám mây công cộng. Vì vậy một sản phẩm có thể thuộc nhiều mô hình tùy lớp nhìn vào, và khi phân chia trách nhiệm cần xét từng lớp (như ma trận ở trên) thay vì gán một nhãn cho cả sản phẩm.</p>
+<!-- Bài 6: dán vào docs/index.html, trước </body>. Điền các ô [ĐIỀN] còn lại. -->
+<hr>
+<h1 id="bai6">Bài 6: Giám sát, chịu lỗi và đảm bảo chất lượng dịch vụ</h1>
+
+<h2>Phần A – Health check và chịu lỗi</h2>
+<p><code>GET /health</code> kiểm tra trạng thái kết nối MongoDB: trả 200 (<code>"db":"up"</code>) khi bình thường và 503 (<code>"status":"degraded","db":"down"</code>) khi mất cơ sở dữ liệu. <code>src/db.js</code> thử lại tối đa 5 lần với thời gian chờ tăng gấp đôi (1, 2, 4, 8 giây); <code>api/index.js</code> chỉ thử 1 lần mỗi yêu cầu vì hàm serverless có giới hạn thời gian chạy. Bản chạy trên Vercel: <a href="https://notes-api-2324802010315.vercel.app/health">/health</a>.</p>
+
+<h2>Phần B – Prometheus và Grafana</h2>
+<p>Ứng dụng xuất số đo <code>http_request_duration_seconds</code> (histogram theo method, route, status) và số đo tiến trình ở <code>/metrics</code> (chỉ bật khi <code>ENABLE_METRICS=true</code>, tức trong Docker Compose, không bật trên Vercel). Prometheus thu mỗi 5 giây; Grafana có dashboard <code>notes-api</code> 4 panel: lưu lượng theo route, độ trễ p95, tỉ lệ lỗi 5xx và bộ nhớ tiến trình. Truy vấn tỉ lệ lỗi có thêm <code>or vector(0)</code> ở tử số để panel hiển thị 0 thay vì "No data" khi chưa có lỗi 5xx.</p>
+<p>[ĐIỀN: chèn ảnh dashboard chụp lúc chạy k6]</p>
+
+<h2>Phần C – Kiểm thử tải với k6 (10 người dùng ảo, 70 giây)</h2>
+<p>Kết quả ngưỡng: cả hai môi trường đều đạt <code>p(95)&lt;800ms</code> và <code>http_req_failed&lt;1%</code>.</p>
+
+<h2>Phần D – Giám sát từ bên ngoài và diễn tập sự cố</h2>
+<p>UptimeRobot kiểm tra <code>https://notes-api-2324802010315.vercel.app/health</code> mỗi 5 phút, cảnh báo qua email. Trang trạng thái công khai: <a href="https://stats.uptimerobot.com/T75mON2sXW">https://stats.uptimerobot.com/T75mON2sXW</a>.</p>
+
+<h3>Sự cố 1 – dừng API cục bộ</h3>
+<p><code>docker compose stop api</code> lúc [ĐIỀN giờ]; Prometheus Targets chuyển DOWN lúc [ĐIỀN giờ] và các panel Grafana mất dữ liệu; <code>docker compose start api</code> lúc [ĐIỀN giờ], Targets trở lại UP lúc [ĐIỀN giờ].</p>
+
+<h3>Sự cố 2 – gỡ <code>0.0.0.0/0</code> khỏi Atlas Network Access</h3>
+<table>
+<tr><th>Mốc</th><th>Giờ (UTC+7)</th><th>Nguồn</th></tr>
+<tr><td>T0: xóa mục <code>0.0.0.0/0</code></td><td>20:21:50</td><td>Atlas Activity Feed ("Network permission entry removed")</td></tr>
+<tr><td><code>/health</code> trả 503 lần đầu</td><td>20:22:04</td><td>Vòng lặp <code>curl</code> (13:22:04 UTC)</td></tr>
+<tr><td>T1: email UptimeRobot "Monitor is DOWN"</td><td>20:24</td><td>Gmail (hiển thị đến phút)</td></tr>
+<tr><td>Thêm lại <code>0.0.0.0/0</code></td><td>20:27:38 (áp dụng xong 20:27:57)</td><td>Atlas Activity Feed</td></tr>
+<tr><td>T2: <code>/health</code> trở lại 200</td><td>20:39:10</td><td>Vòng lặp <code>curl</code> (13:39:10 UTC), sau khi Redeploy trên Vercel</td></tr>
+</table>
+<p><b>MTTD = T1 − T0 ≈ 2 đến 3 phút</b> (email hiển thị đến phút 20:24). <b>MTTR = T2 − T0 = 17 phút 20 giây.</b></p>
+<p>Nhận xét: Atlas áp dụng lại quy tắc mạng lúc 20:27:57 (khoảng 6 phút sau T0), nhưng <code>/health</code> trên Vercel vẫn trả 503 thêm khoảng 11 phút cho đến khi tạo instance mới bằng Redeploy. Nguyên nhân: instance cũ giữ biến <code>ready</code> là một promise đã hoàn thành, nên không gọi lại <code>connectDB</code>, và việc tự nối lại của trình điều khiển không kịp chạy giữa các lần hàm "ngủ". Nếu hàm tự thử nối lại thì MTTR có thể chỉ khoảng 6 đến 7 phút. Cải tiến đề xuất: đặt lại <code>ready</code> khi <code>mongoose.connection.readyState !== 1</code> để mỗi yêu cầu có cơ hội nối lại.</p>
+
+<h3>Báo cáo SLO</h3>
+<table>
+<tr><th>Chỉ tiêu</th><th>Mục tiêu</th><th>Compose (Codespace)</th><th>Vercel</th></tr>
+<tr><td>Độ trễ p95 (k6)</td><td>&lt; 800 ms</td><td>8,53 ms (đạt)</td><td>61,95 ms (đạt)</td></tr>
+<tr><td>Tỉ lệ lỗi (k6)</td><td>&lt; 1%</td><td>0,00% (đạt)</td><td>0,00% (đạt)</td></tr>
+<tr><td>Uptime 24 giờ (UptimeRobot)</td><td>≥ 99%</td><td>–</td><td>[ĐIỀN] % (xem ghi chú: có sự cố cố ý ở Sự cố 2)</td></tr>
+<tr><td>MTTD sự cố 2</td><td>≤ 10 phút</td><td>–</td><td>≈ 2–3 phút (đạt)</td></tr>
+<tr><td>MTTR sự cố 2</td><td>≤ 15 phút</td><td>–</td><td>17 phút 20 giây (không đạt; xem nhận xét ở trên)</td></tr>
+</table>
+
+<h2>Câu hỏi phản biện</h2>
+<h3>1. Chu kỳ 5 phút của UptimeRobot miễn phí</h3>
+<p>Công cụ chỉ kiểm tra mỗi 5 phút, nên trong trường hợp xấu nhất sự cố xảy ra ngay sau một lần kiểm tra và phải chờ gần 5 phút mới bị phát hiện, trung bình khoảng 2,5 phút. Vì vậy MTTD không thể thấp hơn chu kỳ kiểm tra một cách đáng tin cậy. Trong lần diễn tập của nhóm, MTTD đo được khoảng 2 đến 3 phút, nằm trong khoảng đó. Muốn phát hiện trong 1 phút phải dùng gói trả phí (kiểm tra mỗi 60 giây), hoặc tự dựng hệ thống giám sát riêng; cái giá là tiền, thêm lưu lượng kiểm tra, và nhiều báo động giả hơn nếu không có cơ chế xác nhận (alert fatigue).</p>
+<h3>2. Vì sao <code>/health</code> chỉ kiểm tra MongoDB, không gọi Supabase?</h3>
+<p>MongoDB là phụ thuộc cốt lõi: mất nó thì hầu hết các route (đăng nhập, ghi chú) đều lỗi. Supabase chỉ phục vụ tệp đính kèm, mất nó chỉ hỏng chức năng tải tệp. Nếu <code>/health</code> kiểm tra cả Supabase, một sự cố nhỏ ở Supabase làm cả dịch vụ bị coi là chết: bộ cân bằng tải có thể loại bỏ mọi bản sao hoặc khởi động lại chúng, và UptimeRobot báo down dù phần lớn API vẫn dùng được, biến một suy giảm cục bộ thành sự cố toàn phần (lan truyền lỗi). Mỗi lần kiểm tra còn tốn thêm một lời gọi mạng, thời gian trả lời lâu hơn và có thể chạm giới hạn của Supabase. Cách tốt hơn: tách kiểm tra "sống" (liveness) khỏi kiểm tra "sẵn sàng" (readiness), và báo trạng thái phụ thuộc phụ trong nội dung phản hồi nhưng vẫn trả 200.</p>
+<h3>3. Thử lại có lùi thời gian</h3>
+<p>Khi Atlas chập chờn (bầu lại nút chính, mạng gián đoạn ngắn), thử lại với thời gian chờ tăng dần (1, 2, 4, 8 giây) giúp yêu cầu thành công sau khi sự cố tự qua mà không làm lỗi ra phía người dùng, và việc giãn cách cho cơ sở dữ liệu thời gian hồi phục thay vì dồn dập thử liên tục. Nhưng nếu hàng nghìn phiên bản cùng thử lại vào những thời điểm giống nhau (1 s, 2 s, 4 s, ...), các đợt thử lại đồng bộ thành những đợt sóng dồn lên cụm đang cố hồi phục (thundering herd), làm chậm hoặc làm sập nó lần nữa, và mỗi lần thử mở thêm kết nối, dễ chạm giới hạn 500 kết nối của gói miễn phí. Với hàm serverless, ngủ lâu giữa các lần thử còn làm tốn thời gian chạy và có thể vượt giới hạn thời gian của hàm, nên <code>api/index.js</code> chỉ thử một lần mỗi yêu cầu. Cải tiến: thêm ngẫu nhiên (jitter) vào thời gian chờ để các phiên bản không thử lại đồng loạt, đặt giới hạn trên cho số lần và thời gian chờ, dùng cầu ngắt (circuit breaker) để tạm dừng thử trong vài giây sau lỗi, giới hạn số kết nối đồng thời bằng <code>maxPoolSize</code> nhỏ, và trả 503 kèm <code>Retry-After</code> để phía gọi tự giãn nhịp.</p>
 
 </body>
 </html>
