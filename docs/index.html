@@ -239,7 +239,6 @@ e572ce46403e   notes1    0.00%     17.06MiB / 7.756GiB   0.21%     7</pre>
 <p>Mỗi instance của hàm giữ các biến cấp module giữa các lần gọi, nên <code>ready</code> ở ngoài giúp kết nối MongoDB được tạo một lần rồi dùng lại cho mọi yêu cầu đi vào instance đó; chỉ yêu cầu đầu phải chờ kết nối. Nếu khai báo trong hàm xử lý, mỗi yêu cầu mở một kết nối mới và không đóng, nên số kết nối tăng theo số yêu cầu và số instance chạy song song (mỗi kết nối Mongoose còn có pool riêng). Khi chạm giới hạn 500 kết nối của gói miễn phí, Atlas từ chối kết nối mới và mọi yêu cầu sau đó lỗi, kể cả của người dùng khác. Mỗi yêu cầu cũng tốn thêm thời gian bắt tay TLS và xác thực. Giảm rủi ro hơn nữa bằng cách đặt <code>maxPoolSize</code> nhỏ trong cấu hình kết nối.</p>
 <h3>3. Ranh giới giữa các mô hình dịch vụ</h3>
 <p>Không luôn rõ ràng. GitHub là SaaS khi bạn dùng giao diện web, nhưng Actions là dịch vụ chạy mã của bạn trên máy chủ do GitHub quản lý (gần PaaS), còn Codespaces cấp cho bạn một máy ảo Linux với quyền root, gần IaaS nhưng GitHub vẫn lo hạ tầng và hệ điều hành nền. Một ví dụ khác nhóm đã thấy: API trên Vercel báo <code>platform</code> là <code>amzn2</code>, tức một dịch vụ PaaS/FaaS được xây trên hạ tầng IaaS của nhà cung cấp khác; Atlas cũng chạy trên hạ tầng đám mây công cộng. Vì vậy một sản phẩm có thể thuộc nhiều mô hình tùy lớp nhìn vào, và khi phân chia trách nhiệm cần xét từng lớp (như ma trận ở trên) thay vì gán một nhãn cho cả sản phẩm.</p>
-<!-- Bài 6: dán vào docs/index.html, trước </body>. Điền các ô [ĐIỀN] còn lại. -->
 <hr>
 <h1 id="bai6">Bài 6: Giám sát, chịu lỗi và đảm bảo chất lượng dịch vụ</h1>
 
@@ -257,7 +256,7 @@ e572ce46403e   notes1    0.00%     17.06MiB / 7.756GiB   0.21%     7</pre>
 <p>UptimeRobot kiểm tra <code>https://notes-api-2324802010315.vercel.app/health</code> mỗi 5 phút, cảnh báo qua email. Trang trạng thái công khai: <a href="https://stats.uptimerobot.com/T75mON2sXW">https://stats.uptimerobot.com/T75mON2sXW</a>.</p>
 
 <h3>Sự cố 1 – dừng API cục bộ</h3>
-<p><code>docker compose stop api</code> lúc [ĐIỀN giờ]; Prometheus Targets chuyển DOWN lúc [ĐIỀN giờ] và các panel Grafana mất dữ liệu; <code>docker compose start api</code> lúc [ĐIỀN giờ], Targets trở lại UP lúc [ĐIỀN giờ].</p>
+<p><code>docker compose stop api</code> lúc 20:03:21; Prometheus Targets chuyển DOWN lúc 20:03:25 (chu kỳ thu 5 giây) và các panel Grafana mất dữ liệu; <code>docker compose start api</code> lúc 20:05:10, Targets trở lại UP lúc 20:05:20. API ngừng phục vụ khoảng 1 phút 49 giây; Prometheus phát hiện sau vài giây nhờ chu kỳ thu 5 giây, trong khi UptimeRobot kiểm tra mỗi 5 phút.</p>
 
 <h3>Sự cố 2 – gỡ <code>0.0.0.0/0</code> khỏi Atlas Network Access</h3>
 <table>
